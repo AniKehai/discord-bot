@@ -1,4 +1,5 @@
 import { EmbedBuilder, MessageFlags, SlashCommandBuilder } from "discord.js";
+import { EMBED_COLOR } from "../lib/embeds";
 import type { SlashCommand } from "./index";
 
 export const pingCommand: SlashCommand = {
@@ -15,6 +16,7 @@ export const pingCommand: SlashCommand = {
 
         const embed = new EmbedBuilder()
             .setTitle("🏓 Pong!")
+            .setColor(EMBED_COLOR)
             .addFields(
                 {
                     name: "Round-trip",
