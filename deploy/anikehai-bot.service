@@ -1,0 +1,16 @@
+[Unit]
+Description=AniKehai Discord Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=azureuser
+WorkingDirectory=/home/azureuser/anikehai-bot
+EnvironmentFile=/home/azureuser/anikehai-bot/.env
+ExecStart=/home/azureuser/.bun/bin/bun run src/index.ts
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
