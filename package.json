@@ -6,6 +6,8 @@
     "scripts": {
         "start": "bun src/index.ts",
         "register:commands": "bun scripts/register-commands.ts",
+        "setup:roles": "bun scripts/setup-roles.ts",
+        "cron:run": "bun scripts/run-cron.ts",
         "typecheck": "tsc --noEmit",
         "check": "bunx biome check",
         "check:fix": "bunx biome check --write",
