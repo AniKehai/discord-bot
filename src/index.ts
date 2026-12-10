@@ -14,7 +14,9 @@ const client = new Client({
 
 client.once(Events.ClientReady, (readyClient) => {
     readyClient.user.setPresence({
-        activities: [{ name: "AniKehai", type: ActivityType.Watching }],
+        activities: [
+            { name: "/stats | anikehai.app", type: ActivityType.Watching },
+        ],
         status: "online",
     });
     console.log(`Logged in as ${readyClient.user.tag}`);
