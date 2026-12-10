@@ -119,9 +119,9 @@ export function buildLeaderboardEmbed(
     userEntry: LeaderboardEmbedEntry | null,
 ): EmbedBuilder {
     const periodLabels: Record<"daily" | "weekly" | "monthly", string> = {
-        daily: "📅 Daily Leaderboard",
-        weekly: "📆 Weekly Leaderboard",
-        monthly: "📅 Monthly Leaderboard",
+        daily: "Daily Leaderboard",
+        weekly: "Weekly Leaderboard",
+        monthly: "Monthly Leaderboard",
     };
 
     const topEntries = entries.slice(0, 10);
@@ -164,7 +164,7 @@ export function buildSitesEmbed(sites: SiteEmbedData[]): EmbedBuilder {
     });
 
     return new EmbedBuilder()
-        .setTitle("🎬 Supported Anime Sites")
+        .setTitle("Supported Anime Sites")
         .setColor(EMBED_COLOR)
         .setDescription(lines.join("\n"))
         .setFooter({
