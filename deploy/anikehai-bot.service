@@ -6,8 +6,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=azureuser
-WorkingDirectory=/home/azureuser/anikehai-bot
-EnvironmentFile=/home/azureuser/anikehai-bot/.env
+WorkingDirectory=/home/azureuser/discord-bot
+EnvironmentFile=/home/azureuser/discord-bot/.env
 ExecStart=/home/azureuser/.bun/bin/bun run src/index.ts
 Restart=always
 RestartSec=5
