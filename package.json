@@ -5,6 +5,7 @@
     "private": true,
     "scripts": {
         "start": "bun src/index.ts",
+        "register:commands": "bun scripts/register-commands.ts",
         "typecheck": "tsc --noEmit",
         "check": "bunx biome check",
         "check:fix": "bunx biome check --write",
