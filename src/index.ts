@@ -1,57 +1,13 @@
-import {
-    ActivityType,
-    Client,
-    Events,
-    GatewayIntentBits,
-    MessageFlags,
-} from "discord.js";
-import { commandMap } from "./commands";
+import { Client, GatewayIntentBits, Partials } from "discord.js";
 import { env } from "./config/env";
+import { registerEvents } from "./events";
 
 const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
+    partials: [Partials.GuildMember],
 });
 
-client.once(Events.ClientReady, (readyClient) => {
-    readyClient.user.setPresence({
-        activities: [
-            { name: "/stats | anikehai.app", type: ActivityType.Watching },
-        ],
-        status: "online",
-    });
-    console.log(`Logged in as ${readyClient.user.tag}`);
-});
-
-client.on(Events.InteractionCreate, async (interaction) => {
-    if (!interaction.isChatInputCommand()) {
-        return;
-    }
-
-    const command = commandMap.get(interaction.commandName);
-    if (!command) {
-        await interaction.reply({
-            content: "Unknown command.",
-            flags: MessageFlags.Ephemeral,
-        });
-        return;
-    }
-
-    try {
-        await command.execute(interaction);
-    } catch (error) {
-        console.error(`Error executing /${interaction.commandName}:`, error);
-        const content =
-            "An unexpected error occurred while running this command.";
-        if (interaction.deferred || interaction.replied) {
-            await interaction.editReply({ content });
-        } else {
-            await interaction.reply({
-                content,
-                flags: MessageFlags.Ephemeral,
-            });
-        }
-    }
-});
+registerEvents(client);
 
 async function shutdown(signal: string): Promise<void> {
     console.log(`Received ${signal}, shutting down...`);
