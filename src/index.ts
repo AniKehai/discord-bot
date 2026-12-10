@@ -1,5 +1,6 @@
 import { Client, GatewayIntentBits, Partials } from "discord.js";
 import { env } from "./config/env";
+import { stopCronJobs } from "./cron";
 import { registerEvents } from "./events";
 
 const client = new Client({
@@ -11,6 +12,7 @@ registerEvents(client);
 
 async function shutdown(signal: string): Promise<void> {
     console.log(`Received ${signal}, shutting down...`);
+    stopCronJobs();
     await client.destroy();
     process.exit(0);
 }
