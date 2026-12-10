@@ -7,7 +7,9 @@ export const clientReadyEvent = defineEvent({
     once: true,
     execute(readyClient) {
         readyClient.user.setPresence({
-            activities: [{ name: "AniKehai", type: ActivityType.Watching }],
+            activities: [
+                { name: "/stats | anikehai.app", type: ActivityType.Watching },
+            ],
             status: "online",
         });
         startCronJobs(readyClient);
