@@ -100,7 +100,7 @@ export const DAYS_WATCHED_TIERS: readonly TierConfig[] = [
         minDays: 300,
         roleName: "Overlord",
         color: 16752412,
-        roleId: "1579587764574359613",
+        roleId: "1580886302239363103",
     },
 ] as const;
 
