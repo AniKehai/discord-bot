@@ -1,4 +1,4 @@
-import { type APIEmbedField, EmbedBuilder } from "discord.js";
+import { type APIEmbedField, EmbedBuilder, type GuildMember } from "discord.js";
 import { getNextTier, getTierForDays, type TierConfig } from "../config/tiers";
 import type {
     LeaderboardEmbedEntry,
@@ -224,4 +224,45 @@ export function buildLevelUpEmbed(data: LevelUpEmbedData): EmbedBuilder {
     }
 
     return embed;
+}
+
+export function buildWelcomeEmbed(
+    member: GuildMember,
+    tier?: TierConfig,
+): EmbedBuilder {
+    const displayName = member.user.globalName ?? member.user.username;
+    const starterTierLabel = tier
+        ? `**${tier.roleName}** (${tier.minDays}+ days)`
+        : "**Villager** (0+ days)";
+
+    return new EmbedBuilder()
+        .setTitle(`Welcome to ${member.guild.name}! 👋`)
+        .setColor(EMBED_COLOR)
+        .setDescription(
+            `Hey <@${member.id}>, welcome to the **AniKehai** community! Track your anime watch time, climb the leaderboards, and unlock Days-Watched tier roles.`,
+        )
+        .setThumbnail(member.user.displayAvatarURL({ size: 256 }))
+        .addFields(
+            {
+                name: "👤 Member",
+                value: `**${displayName}** (#${member.guild.memberCount})`,
+                inline: true,
+            },
+            {
+                name: "🏅 Assigned Tier",
+                value: starterTierLabel,
+                inline: true,
+            },
+            {
+                name: "🚀 Getting Started",
+                value: [
+                    "• Read the server guidelines in **#rules**",
+                    "• Use `/stats`, `/rank`, and `/leaderboard` to view watch progress",
+                    "• Check `/sites` to see all supported anime platforms",
+                ].join("\n"),
+                inline: false,
+            },
+        )
+        .setFooter({ text: "AniKehai • Anime Watch-Time Tracker" })
+        .setTimestamp();
 }

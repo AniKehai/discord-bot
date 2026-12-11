@@ -24,6 +24,10 @@ const envSchema = z.object({
         .string()
         .trim()
         .min(1, "LEVELUP_CHANNEL_ID is required"),
+    WELCOME_CHANNEL_ID: z
+        .string()
+        .trim()
+        .min(1, "WELCOME_CHANNEL_ID is required"),
 });
 
 const parsed = envSchema.safeParse(process.env);
