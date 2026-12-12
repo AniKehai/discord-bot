@@ -9,6 +9,8 @@ import type {
     WatchTimeResponse,
 } from "../types/api.types";
 
+let pauseReadsUntil = 0;
+let conserveUntil = 0;
 const baseUrl = env.API_BASE_URL.replace(/\/+$/, "");
 
 async function request<T>(
@@ -23,10 +25,23 @@ async function request<T>(
 
     try {
         const response = await fetch(url, {
+            signal: AbortSignal.timeout(10000),
             ...options,
             headers,
         });
 
+        if (response.headers.get("X-AniKehai-Quota") === "conserve")
+            conserveUntil = Date.now() + 3600000;
+        if (response.status === 429 || response.status === 503) {
+            const retry = response.headers.get("Retry-After");
+            const delay =
+                retry && !Number.isFinite(Number(retry))
+                    ? Date.parse(retry) - Date.now()
+                    : Number(retry) * 1000;
+            pauseReadsUntil =
+                Date.now() +
+                Math.max(60000, Number.isFinite(delay) ? delay : 0);
+        }
         if (!response.ok) {
             let errorMessage = `HTTP ${response.status}`;
             try {
@@ -74,9 +89,49 @@ async function request<T>(
     }
 }
 
+// Cache only successful reads. Changes to guild membership invalidate relevant snapshots.
+type Read = { until: number; value: Promise<ApiResult<unknown>> };
+const reads = new Map<string, Read>();
+function invalidate(discordId?: string) {
+    for (const path of reads.keys()) {
+        if (
+            path.startsWith("/v1/leaderboard") ||
+            (path.startsWith("/v1/bot/users/") &&
+                (!discordId || path === statsPath(discordId)))
+        )
+            reads.delete(path);
+    }
+}
+const statsPath = (id: string) =>
+    `/v1/bot/users/${encodeURIComponent(id)}/stats`;
+function cached<T>(path: string, seconds: number): Promise<ApiResult<T>> {
+    const now = Date.now();
+    if (now < conserveUntil && path.startsWith("/v1/leaderboard"))
+        seconds = 600;
+    const old = reads.get(path);
+    if (old && old.until > now) return old.value as Promise<ApiResult<T>>;
+    if (now < pauseReadsUntil)
+        return Promise.resolve({
+            ok: false,
+            status: 429,
+            error: "Reads paused during API cooldown",
+        });
+    if (reads.size >= 1000) {
+        for (const [key, item] of reads)
+            if (item.until <= now) reads.delete(key);
+        const first = reads.keys().next().value;
+        if (first && reads.size >= 1000) reads.delete(first);
+    }
+    const value = request<T>(path).then((result) => {
+        if (!result.ok && reads.get(path)?.value === value) reads.delete(path);
+        return result;
+    });
+    reads.set(path, { until: now + 1000 * seconds, value });
+    return value;
+}
 export const api = {
     getSites(): Promise<ApiResult<SitesResponse>> {
-        return request<SitesResponse>("/v1/sites", { method: "GET" });
+        return cached<SitesResponse>("/v1/sites", 86400);
     },
 
     getMembersWatchTime(): Promise<ApiResult<WatchTimeResponse>> {
@@ -86,10 +141,7 @@ export const api = {
     },
 
     getUserStats(discordId: string): Promise<ApiResult<UserStatsData>> {
-        return request<UserStatsData>(
-            `/v1/bot/users/${encodeURIComponent(discordId)}/stats`,
-            { method: "GET" },
-        );
+        return cached<UserStatsData>(statsPath(discordId), 60);
     },
 
     getLeaderboard(
@@ -97,16 +149,20 @@ export const api = {
         limit = 20,
     ): Promise<ApiResult<LeaderboardResponse>> {
         const path = `/v1/leaderboard?period=${period}&limit=${limit}`;
-        return request<LeaderboardResponse>(path, { method: "GET" });
+        return cached<LeaderboardResponse>(path, 180);
     },
 
     syncMember(
         payload: MemberSyncPayload,
-    ): Promise<ApiResult<{ success: boolean }>> {
-        return request<{ success: boolean }>("/v1/bot/members/sync", {
-            method: "POST",
-            body: JSON.stringify(payload),
-        });
+    ): Promise<ApiResult<{ success: boolean; allTimeWatchSeconds: number }>> {
+        invalidate(payload.discordId);
+        return request<{ success: boolean; allTimeWatchSeconds: number }>(
+            "/v1/bot/members/sync",
+            {
+                method: "POST",
+                body: JSON.stringify(payload),
+            },
+        ).finally(() => invalidate(payload.discordId));
     },
 
     pendingMembers(): Promise<ApiResult<{ ids: string[] }>> {
@@ -116,18 +172,20 @@ export const api = {
         checkedIds: string[],
         memberIds: string[],
     ): Promise<ApiResult<{ success: boolean }>> {
-        return request("/v1/bot/members/pending", {
+        invalidate();
+        return request<{ success: boolean }>("/v1/bot/members/pending", {
             method: "POST",
             body: JSON.stringify({ checkedIds, memberIds }),
-        });
+        }).finally(() => invalidate());
     },
 
     reconcileMembers(
         memberIds: string[],
     ): Promise<ApiResult<ReconcileResponse>> {
+        invalidate();
         return request<ReconcileResponse>("/v1/bot/members/reconcile", {
             method: "POST",
             body: JSON.stringify({ memberIds }),
-        });
+        }).finally(() => invalidate());
     },
 };

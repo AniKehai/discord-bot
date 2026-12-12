@@ -27,19 +27,9 @@ export const guildMemberAddEvent = defineEvent({
             );
         }
 
-        let watchSeconds = 0;
-        const watchTimeResult = await api.getMembersWatchTime();
-        if (watchTimeResult.ok) {
-            const existing = watchTimeResult.data.members.find(
-                (entry) => entry.discordId === member.id,
-            );
-            watchSeconds = existing?.allTimeWatchSeconds ?? 0;
-        } else {
-            console.error(
-                `Failed to fetch watch time for joining member ${member.id}:`,
-                watchTimeResult.error,
-            );
-        }
+        const watchSeconds = syncResult.ok
+            ? (syncResult.data.allTimeWatchSeconds ?? 0)
+            : 0;
 
         const targetTier =
             getTierForDays(watchSeconds / 86400) ?? DAYS_WATCHED_TIERS[0];
