@@ -39,19 +39,10 @@ export const leaderboardCommand: SlashCommand = {
             return;
         }
 
-        const entries = result.data.entries.map((entry) => ({
-            rank: entry.rank,
-            discordId: entry.discordId,
-            username: entry.username,
-            globalName: entry.globalName,
-            avatarUrl: entry.avatarHash
-                ? `https://cdn.discordapp.com/avatars/${entry.discordId}/${entry.avatarHash}.${entry.avatarHash.startsWith("a_") ? "gif" : "png"}?size=256`
-                : null,
-            watchSeconds: entry.watchSeconds,
-        }));
-
+        const entries = result.data.entries;
         const userId = interaction.user.id;
-        let userEntry = entries.find((e) => e.discordId === userId) ?? null;
+        let userEntry: { rank: number | null; watchSeconds: number } | null =
+            entries.find((e) => e.discordId === userId) ?? null;
         let userRank = userEntry?.rank ?? null;
 
         if (!userEntry) {
@@ -59,14 +50,7 @@ export const leaderboardCommand: SlashCommand = {
             if (statsResult.ok) {
                 const periodStat = statsResult.data.stats[selectedPeriod];
                 userRank = periodStat.rank;
-                userEntry = {
-                    rank: periodStat.rank ?? 0,
-                    discordId: userId,
-                    username: statsResult.data.user.username,
-                    globalName: statsResult.data.user.globalName,
-                    avatarUrl: statsResult.data.user.avatarUrl,
-                    watchSeconds: periodStat.watchSeconds,
-                };
+                userEntry = periodStat;
             }
         }
 

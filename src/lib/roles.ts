@@ -45,6 +45,7 @@ export async function fetchAllGuildMembers(
 export async function syncAllMemberRoles(
     members: Collection<string, GuildMember>,
     watchTimeMembers: readonly WatchTimeMember[],
+    promotionOnly = false,
 ): Promise<RoleUpgradeEvent[]> {
     const watchSecondsByDiscordId = new Map<string, number>(
         watchTimeMembers.map((entry) => [
@@ -65,6 +66,7 @@ export async function syncAllMemberRoles(
         const targetTier = getTierForDays(daysWatched);
         const targetRoleId = targetTier?.roleId ?? null;
 
+        if (!targetRoleId) continue;
         const currentTierRoles = DAYS_WATCHED_TIERS.filter(
             (tier): tier is TierConfig & { roleId: string } =>
                 tier.roleId !== null && member.roles.cache.has(tier.roleId),
@@ -75,27 +77,26 @@ export async function syncAllMemberRoles(
             -1,
         );
 
+        if (promotionOnly && previousMaxDays > (targetTier?.minDays ?? -1))
+            continue;
         const rolesToRemove = currentTierRoles
             .filter((tier) => tier.roleId !== targetRoleId)
             .map((tier) => tier.roleId);
 
-        const needsTargetRole =
-            targetRoleId !== null && !member.roles.cache.has(targetRoleId);
+        const needsTargetRole = !member.roles.cache.has(targetRoleId);
 
         if (rolesToRemove.length === 0 && !needsTargetRole) {
             continue;
         }
 
         try {
-            if (rolesToRemove.length > 0) {
-                await member.roles.remove(
-                    rolesToRemove,
-                    "Days-Watched tier sync",
-                );
+            if (needsTargetRole) {
+                await member.roles.add(targetRoleId, "Days-Watched tier sync");
             }
 
-            if (needsTargetRole && targetRoleId !== null) {
-                await member.roles.add(targetRoleId, "Days-Watched tier sync");
+            // Add first so a failed promotion preserves the current tier.
+            for (const roleId of rolesToRemove) {
+                await member.roles.remove(roleId, "Days-Watched tier sync");
             }
 
             if (
@@ -112,6 +113,7 @@ export async function syncAllMemberRoles(
                 });
             }
         } catch (error) {
+            if (promotionOnly) throw error;
             console.error(
                 `Failed to update tier roles for ${member.user.tag} (${member.id}):`,
                 error,
@@ -120,4 +122,15 @@ export async function syncAllMemberRoles(
     }
 
     return upgrades;
+}
+
+// Serialize daily snapshots and notifications so neither can apply stale roles.
+let roleQueue = Promise.resolve();
+export function queueRoleSync<T>(job: () => Promise<T>) {
+    const result = roleQueue.then(job);
+    roleQueue = result.then(
+        () => {},
+        () => {},
+    );
+    return result;
 }

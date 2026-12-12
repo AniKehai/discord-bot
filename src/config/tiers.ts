@@ -124,7 +124,3 @@ export function getNextTier(days: number): TierConfig | null {
     }
     return null;
 }
-
-export const TIER_ROLE_NAMES: readonly string[] = DAYS_WATCHED_TIERS.map(
-    (tier) => tier.roleName,
-);

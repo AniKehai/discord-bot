@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const envSchema = z.object({
+    TIER_WEBHOOK_SECRET: z.string().trim().optional(),
     DISCORD_BOT_TOKEN: z
         .string()
         .trim()

@@ -46,11 +46,9 @@ export const statsCommand: SlashCommand = {
 
         const { user: userData, stats } = data;
         const embed = buildStatsEmbed({
-            discordId: userData.discordId,
             username: userData.username,
             globalName: userData.globalName,
             avatarUrl: userData.avatarUrl,
-            isGuildMember: data.isGuildMember,
             leaderboardOptIn: data.leaderboardOptIn,
             dailyWatchSeconds: stats.daily.watchSeconds,
             weeklyWatchSeconds: stats.weekly.watchSeconds,

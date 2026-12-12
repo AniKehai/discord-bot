@@ -1,21 +1,16 @@
 import { type APIEmbedField, EmbedBuilder, type GuildMember } from "discord.js";
 import { getNextTier, getTierForDays, type TierConfig } from "../config/tiers";
-import type {
-    LeaderboardEmbedEntry,
-    RankEmbedData,
-    SiteEmbedData,
-    UserStatsEmbedData,
-} from "../types/embeds.types";
+import type { LeaderboardEntry, Site } from "../types/api.types";
+import type { RankEmbedData, UserStatsEmbedData } from "../types/embeds.types";
 import {
     buildProgressBarWithStats,
     formatDaysWatched,
     formatWatchTime,
+    getProgressInfo,
 } from "./progression";
 
 export const EMBED_COLOR = 0x22d3ee;
-export const EMBED_COLOR_SUCCESS = 0x34d399;
-export const EMBED_COLOR_WARNING = 0xf87171;
-
+const EMBED_COLOR_SUCCESS = 0x34d399;
 export function buildStatsEmbed(data: UserStatsEmbedData): EmbedBuilder {
     const allTimeDays = data.allTimeWatchSeconds / 86400;
     const tier = getTierForDays(allTimeDays);
@@ -88,14 +83,18 @@ export function buildStatsEmbed(data: UserStatsEmbedData): EmbedBuilder {
 }
 
 export function buildRankEmbed(data: RankEmbedData): EmbedBuilder {
-    const progressBar = buildProgressBarWithStats(data.allTimeWatchSeconds);
+    const progress = getProgressInfo(data.allTimeWatchSeconds);
+    const progressBar = buildProgressBarWithStats(
+        data.allTimeWatchSeconds,
+        progress,
+    );
 
     const embed = new EmbedBuilder()
         .setTitle(`Rank Card — ${data.globalName ?? data.username}`)
         .setColor(EMBED_COLOR)
         .setDescription(
             [
-                `**Level ${data.level}** — ${data.exp} EXP total`,
+                `**Level ${progress.level}** — ${progress.exp} EXP total`,
                 `\`\`\`${progressBar}\`\`\``,
                 `**All-Time Watch Time:** ${formatWatchTime(data.allTimeWatchSeconds)}`,
                 data.allTimeRank
@@ -113,10 +112,10 @@ export function buildRankEmbed(data: RankEmbedData): EmbedBuilder {
 }
 
 export function buildLeaderboardEmbed(
-    entries: LeaderboardEmbedEntry[],
+    entries: LeaderboardEntry[],
     period: "daily" | "weekly" | "monthly",
     userRank: number | null,
-    userEntry: LeaderboardEmbedEntry | null,
+    userEntry: { watchSeconds: number } | null,
 ): EmbedBuilder {
     const periodLabels: Record<"daily" | "weekly" | "monthly", string> = {
         daily: "Daily Leaderboard",
@@ -157,20 +156,33 @@ export function buildLeaderboardEmbed(
     return embed;
 }
 
-export function buildSitesEmbed(sites: SiteEmbedData[]): EmbedBuilder {
+export function buildSitesReply(sites: Site[]) {
+    if (!sites.length) return { content: "No supported sites are listed yet." };
     const lines = sites.map((site) => {
         const domains = site.domains.slice(0, 2).join(", ");
         return `• **${site.displayName}** (\`${site.key}\`) — ${domains}`;
     });
 
-    return new EmbedBuilder()
+    const description = lines.join("\n");
+    if (description.length > 4096)
+        return {
+            content: "The full list is attached.",
+            files: [
+                {
+                    attachment: Buffer.from(description),
+                    name: "supported-sites.txt",
+                },
+            ],
+        };
+    const embed = new EmbedBuilder()
         .setTitle("Supported Anime Sites")
         .setColor(EMBED_COLOR)
-        .setDescription(lines.join("\n"))
+        .setDescription(description)
         .setFooter({
             text: `${sites.length} sites supported • Data from AniKehai extension`,
         })
         .setTimestamp();
+    return { embeds: [embed] };
 }
 
 export interface LevelUpEmbedData {

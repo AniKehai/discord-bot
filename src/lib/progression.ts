@@ -1,7 +1,3 @@
-export const EXP_PER_HOUR = 10;
-export const SECONDS_PER_HOUR = 3600;
-export const EXP_PER_SECOND = EXP_PER_HOUR / SECONDS_PER_HOUR;
-
 export function calculateExp(watchSeconds: number): number {
     return Math.floor(watchSeconds / 360);
 }
@@ -82,8 +78,10 @@ export function buildAsciiProgressBar(
     return `${PROGRESS_FILLED.repeat(filledCount)}${PROGRESS_EMPTY.repeat(emptyCount)}`;
 }
 
-export function buildProgressBarWithStats(watchSeconds: number): string {
-    const info = getProgressInfo(watchSeconds);
+export function buildProgressBarWithStats(
+    watchSeconds: number,
+    info: ProgressInfo,
+): string {
     const bar = buildAsciiProgressBar(info.progressRatio);
     const percent = Math.round(info.progressRatio * 100);
 

@@ -1,7 +1,6 @@
 import type { Client } from "discord.js";
-import { handleDailyCron } from "./daily";
+import { handleDailyCron, handleWeeklyCron } from "./leaderboards";
 import { scheduleMemberships } from "./membership";
-import { handleWeeklyCron } from "./weekly";
 
 let stopJobs: (() => void) | null = null;
 

@@ -1,11 +1,6 @@
 import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import { api } from "../lib/api";
 import { buildRankEmbed } from "../lib/embeds";
-import {
-    calculateExp,
-    calculateLevel,
-    getProgressInfo,
-} from "../lib/progression";
 import type { SlashCommand } from "./index";
 
 export const rankCommand: SlashCommand = {
@@ -50,21 +45,13 @@ export const rankCommand: SlashCommand = {
         }
 
         const { user: userData, stats } = data;
-        const exp = calculateExp(stats.allTime.watchSeconds);
-        const level = calculateLevel(exp);
-        const progress = getProgressInfo(stats.allTime.watchSeconds);
 
         const embed = buildRankEmbed({
-            discordId: userData.discordId,
             username: userData.username,
             globalName: userData.globalName,
             avatarUrl: userData.avatarUrl,
             allTimeWatchSeconds: stats.allTime.watchSeconds,
             allTimeRank: stats.allTime.rank,
-            level,
-            exp,
-            expInCurrentLevel: progress.expInCurrentLevel,
-            expToNextLevel: progress.expToNextLevel,
         });
 
         await interaction.editReply({ embeds: [embed] });

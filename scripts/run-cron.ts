@@ -1,7 +1,6 @@
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import { env } from "../src/config/env";
-import { handleDailyCron } from "../src/cron/daily";
-import { handleWeeklyCron } from "../src/cron/weekly";
+import { handleDailyCron, handleWeeklyCron } from "../src/cron/leaderboards";
 
 const target = Bun.argv[2] ?? "all";
 

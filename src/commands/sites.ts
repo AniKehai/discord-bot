@@ -1,6 +1,6 @@
 import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import { api } from "../lib/api";
-import { buildSitesEmbed } from "../lib/embeds";
+import { buildSitesReply } from "../lib/embeds";
 import type { SlashCommand } from "./index";
 
 export const sitesCommand: SlashCommand = {
@@ -21,7 +21,6 @@ export const sitesCommand: SlashCommand = {
             return;
         }
 
-        const embed = buildSitesEmbed(result.data.sites);
-        await interaction.editReply({ embeds: [embed] });
+        await interaction.editReply(buildSitesReply(result.data.sites));
     },
 };

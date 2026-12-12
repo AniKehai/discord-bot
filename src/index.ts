@@ -2,6 +2,7 @@ import { Client, GatewayIntentBits, Partials } from "discord.js";
 import { env } from "./config/env";
 import { stopCronJobs } from "./cron";
 import { registerEvents } from "./events";
+import { startTierEvents, stopTierEvents } from "./lib/tierEvents";
 
 const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
@@ -9,10 +10,12 @@ const client = new Client({
 });
 
 registerEvents(client);
+client.once("clientReady", () => startTierEvents(client));
 
 async function shutdown(signal: string): Promise<void> {
     console.log(`Received ${signal}, shutting down...`);
     stopCronJobs();
+    await stopTierEvents();
     await client.destroy();
     process.exit(0);
 }

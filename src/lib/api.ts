@@ -38,9 +38,11 @@ async function request<T>(
                 retry && !Number.isFinite(Number(retry))
                     ? Date.parse(retry) - Date.now()
                     : Number(retry) * 1000;
-            pauseReadsUntil =
+            pauseReadsUntil = Math.max(
+                pauseReadsUntil,
                 Date.now() +
-                Math.max(60000, Number.isFinite(delay) ? delay : 0);
+                    Math.max(60000, Number.isFinite(delay) ? delay : 0),
+            );
         }
         if (!response.ok) {
             let errorMessage = `HTTP ${response.status}`;
@@ -92,7 +94,7 @@ async function request<T>(
 // Cache only successful reads. Changes to guild membership invalidate relevant snapshots.
 type Read = { until: number; value: Promise<ApiResult<unknown>> };
 const reads = new Map<string, Read>();
-function invalidate(discordId?: string) {
+export function invalidate(discordId?: string) {
     for (const path of reads.keys()) {
         if (
             path.startsWith("/v1/leaderboard") ||
@@ -126,7 +128,12 @@ function cached<T>(path: string, seconds: number): Promise<ApiResult<T>> {
         if (!result.ok && reads.get(path)?.value === value) reads.delete(path);
         return result;
     });
-    reads.set(path, { until: now + 1000 * seconds, value });
+    const expiry = now + 1000 * seconds;
+    const midnight = (Math.floor(now / 86400000) + 1) * 86400000;
+    reads.set(path, {
+        until: path === "/v1/sites" ? expiry : Math.min(expiry, midnight),
+        value,
+    });
     return value;
 }
 export const api = {
