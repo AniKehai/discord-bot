@@ -109,6 +109,19 @@ export const api = {
         });
     },
 
+    pendingMembers(): Promise<ApiResult<{ ids: string[] }>> {
+        return request("/v1/bot/members/pending", { method: "GET" });
+    },
+    resolvePendingMembers(
+        checkedIds: string[],
+        memberIds: string[],
+    ): Promise<ApiResult<{ success: boolean }>> {
+        return request("/v1/bot/members/pending", {
+            method: "POST",
+            body: JSON.stringify({ checkedIds, memberIds }),
+        });
+    },
+
     reconcileMembers(
         memberIds: string[],
     ): Promise<ApiResult<ReconcileResponse>> {
