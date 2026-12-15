@@ -46,6 +46,16 @@ async function request<T>(
             headers,
         });
 
+        if (response.headers.get("cf-mitigated") === "challenge") {
+            const ray = response.headers.get("cf-ray") ?? "unavailable";
+            void response.body?.cancel().catch(() => {});
+            return {
+                ok: false,
+                status: response.status,
+                error: `Cloudflare challenged ${new URL(url).hostname} (HTTP ${response.status}, Ray ID ${ray}). Check Cloudflare Security Events for the bot VM.`,
+            };
+        }
+
         if (response.headers.get("X-AniKehai-Quota") === "conserve")
             conserveUntil = Date.now() + 3600000;
         if (response.status === 429 || response.status === 503) {
