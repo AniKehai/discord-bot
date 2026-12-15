@@ -9,7 +9,12 @@ import type {
     WatchTimeResponse,
 } from "../types/api.types";
 
-let pauseReadsUntil = 0;
+const readCooldowns = new Map<string, number>();
+function readScope(path: string) {
+    if (path.startsWith("/v1/bot/")) return "bot";
+    if (path.startsWith("/v1/leaderboard")) return "leaderboard";
+    return "public";
+}
 let conserveUntil = 0;
 const baseUrl = env.API_BASE_URL.replace(/\/+$/, "");
 
@@ -17,6 +22,17 @@ async function request<T>(
     path: string,
     options: RequestInit = {},
 ): Promise<ApiResult<T>> {
+    const scope = readScope(path);
+    if (
+        (options.method ?? "GET") === "GET" &&
+        Date.now() < (readCooldowns.get(scope) ?? 0)
+    ) {
+        return {
+            ok: false,
+            status: 429,
+            error: "Reads paused during API cooldown",
+        };
+    }
     const url = `${baseUrl}${path}`;
 
     const headers = new Headers(options.headers);
@@ -38,10 +54,16 @@ async function request<T>(
                 retry && !Number.isFinite(Number(retry))
                     ? Date.parse(retry) - Date.now()
                     : Number(retry) * 1000;
-            pauseReadsUntil = Math.max(
-                pauseReadsUntil,
-                Date.now() +
-                    Math.max(60000, Number.isFinite(delay) ? delay : 0),
+            readCooldowns.set(
+                scope,
+                Math.max(
+                    readCooldowns.get(scope) ?? 0,
+                    Date.now() +
+                        Math.max(
+                            1000,
+                            retry && Number.isFinite(delay) ? delay : 60000,
+                        ),
+                ),
             );
         }
         if (!response.ok) {
@@ -112,12 +134,6 @@ function cached<T>(path: string, seconds: number): Promise<ApiResult<T>> {
         seconds = 600;
     const old = reads.get(path);
     if (old && old.until > now) return old.value as Promise<ApiResult<T>>;
-    if (now < pauseReadsUntil)
-        return Promise.resolve({
-            ok: false,
-            status: 429,
-            error: "Reads paused during API cooldown",
-        });
     if (reads.size >= 1000) {
         for (const [key, item] of reads)
             if (item.until <= now) reads.delete(key);
