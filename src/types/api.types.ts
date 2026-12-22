@@ -8,6 +8,10 @@ export interface SitesResponse {
     sites: Site[];
 }
 
+export interface TierPromotion {
+    discordId: string;
+    seconds: number;
+}
 export interface WatchTimeMember {
     discordId: string;
     allTimeWatchSeconds: number;
