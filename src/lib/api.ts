@@ -5,6 +5,7 @@ import type {
     MemberSyncPayload,
     ReconcileResponse,
     SitesResponse,
+    TierPromotion,
     UserStatsData,
     WatchTimeResponse,
 } from "../types/api.types";
@@ -198,7 +199,20 @@ export const api = {
         ).finally(() => invalidate(payload.discordId));
     },
 
-    pendingMembers(): Promise<ApiResult<{ ids: string[] }>> {
+    acknowledgeTiers(delivered: TierPromotion[]) {
+        return request<{ success: true }>("/v1/bot/members/tiers/ack", {
+            method: "POST",
+            body: JSON.stringify({ delivered }),
+        });
+    },
+    pendingMembers(): Promise<
+        ApiResult<{
+            ids: string[];
+            promotions?: TierPromotion[];
+            guild?: string;
+            tierWebhookConfigured?: boolean;
+        }>
+    > {
         return request("/v1/bot/members/pending", { method: "GET" });
     },
     resolvePendingMembers(

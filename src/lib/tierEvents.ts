@@ -1,7 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { type Client, Collection } from "discord.js";
+import {
+    type Client,
+    Collection,
+    DiscordAPIError,
+    RESTJSONErrorCodes,
+} from "discord.js";
 import { z } from "zod";
 import { env } from "../config/env";
+import type { TierPromotion } from "../types/api.types";
 import { invalidate } from "./api";
 import { queueRoleSync, syncAllMemberRoles } from "./roles";
 import { postTierUpShoutouts } from "./shoutouts";
@@ -18,17 +24,37 @@ const event = z
 const deliveries = new Map<string, Promise<void>>();
 async function promote(
     client: Client,
-    { discordId: id, seconds }: z.infer<typeof event>,
+    { discordId: id, seconds }: TierPromotion,
 ) {
     invalidate(id);
     const guild = await client.guilds.fetch(env.DISCORD_GUILD_ID);
-    const member = await guild.members.fetch({ user: id, force: true });
-    const upgrades = await syncAllMemberRoles(
+    const member = await guild.members
+        .fetch({ user: id, force: true })
+        .catch((error: unknown) => {
+            // The Worker sends every crossing, including users who left the guild.
+            if (
+                error instanceof DiscordAPIError &&
+                error.code === RESTJSONErrorCodes.UnknownMember
+            )
+                return null;
+            throw error;
+        });
+    if (!member) return;
+    return syncAllMemberRoles(
         new Collection([[id, member]]),
         [{ discordId: id, allTimeWatchSeconds: seconds }],
         true,
     );
-    await postTierUpShoutouts(client, upgrades);
+}
+
+export function applyPromotion(client: Client, data: TierPromotion) {
+    return queueRoleSync(() => promote(client, data)).then((upgrades) => {
+        // A slow or unavailable announcement channel must not block role delivery.
+        if (upgrades?.length)
+            void postTierUpShoutouts(client, upgrades).catch(() =>
+                console.error("[tiers] Role updated but announcement failed"),
+            );
+    });
 }
 
 export async function receiveTier(
@@ -55,15 +81,21 @@ export async function receiveTier(
         return new Response(null, { status: 400 });
     let job = deliveries.get(signature);
     if (!job) {
-        job = queueRoleSync(() => promote(client, data));
+        job = applyPromotion(client, data);
         deliveries.set(signature, job);
         void job.then(
             () => {
+                console.log("[tiers] Live delivery processed");
                 setTimeout(() => deliveries.delete(signature), 121000).unref();
             },
-            () => {
+            (error: unknown) => {
                 deliveries.delete(signature);
-                console.error("[tiers] Promotion failed. Allowing retry.");
+                console.error(
+                    "[tiers] Promotion failed. Allowing retry.",
+                    error instanceof DiscordAPIError
+                        ? error.code
+                        : "Discord request failed",
+                );
             },
         );
     }
@@ -78,7 +110,7 @@ export function startTierEvents(client: Client) {
     const secret = env.TIER_WEBHOOK_SECRET;
     if (!secret || secret.length < 32) {
         console.warn(
-            "[tiers] Missing or short webhook secret. Daily sync only.",
+            "[tiers] Missing or short webhook secret. Using queued recovery.",
         );
         return;
     }
@@ -91,7 +123,9 @@ export function startTierEvents(client: Client) {
         });
         console.log("[tiers] Listening on 127.0.0.1:8788/tiers");
     } catch {
-        console.error("[tiers] Could not bind port 8788. Daily sync only.");
+        console.error(
+            "[tiers] Could not bind port 8788. Using queued recovery.",
+        );
     }
 }
 export async function stopTierEvents() {

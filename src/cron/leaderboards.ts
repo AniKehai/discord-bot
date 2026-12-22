@@ -9,7 +9,7 @@ import {
 } from "../lib/roles";
 import { postTierUpShoutouts } from "../lib/shoutouts";
 
-async function reconcileRoles(client: Client): Promise<void> {
+export async function reconcileRoles(client: Client): Promise<void> {
     console.log("[cron:daily] Starting daily reconciliation...");
 
     await queueRoleSync(async () => {
@@ -28,13 +28,11 @@ async function reconcileRoles(client: Client): Promise<void> {
             !reconcileResult.data.success ||
             reconcileResult.data.updated !== memberIds.length
         ) {
-            console.error(
-                "[cron:daily] Member reconciliation failed:",
+            throw new Error(
                 reconcileResult.ok
-                    ? "Incomplete reconciliation"
+                    ? "Incomplete member reconciliation"
                     : reconcileResult.error,
             );
-            return;
         }
 
         const watchTimeResult = await api.getMembersWatchTime();
@@ -48,10 +46,7 @@ async function reconcileRoles(client: Client): Promise<void> {
                 `[cron:daily] Role sync complete (${upgrades.length} tier-up(s)).`,
             );
         } else {
-            console.error(
-                "[cron:daily] Failed to fetch watch time:",
-                watchTimeResult.error,
-            );
+            throw new Error(watchTimeResult.error);
         }
     });
 }

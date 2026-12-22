@@ -1,19 +1,58 @@
 import type { Client } from "discord.js";
 import { env } from "../config/env";
 import { api } from "../lib/api";
+import { applyPromotion } from "../lib/tierEvents";
 
-export async function retryMemberships(client: Client): Promise<boolean> {
+let warned = false;
+export async function retryMemberships(client: Client): Promise<void> {
     const pending = await api.pendingMembers();
     if (!pending.ok) throw new Error(pending.error);
-    const { ids } = pending.data;
-    if (!ids.length) return false;
+    const {
+        ids,
+        promotions = [],
+        guild: guildId,
+        tierWebhookConfigured,
+    } = pending.data;
+    if (guildId && guildId !== env.DISCORD_GUILD_ID)
+        throw new Error("Worker and bot guild IDs differ");
+    if (tierWebhookConfigured === false && !warned) {
+        console.warn(
+            "[tiers] Worker webhook configuration missing or invalid. Check deployed TIER_WEBHOOK_URL and TIER_WEBHOOK_SECRET.",
+        );
+        warned = true;
+    }
+    if (promotions.length && guildId === env.DISCORD_GUILD_ID) {
+        const delivered = [];
+        for (const promotion of promotions) {
+            try {
+                await applyPromotion(client, promotion);
+                delivered.push(promotion);
+            } catch {
+                console.error(
+                    "[tiers] Recovery failed. Keeping promotion queued.",
+                );
+            }
+        }
+        if (delivered.length) {
+            const result = await api.acknowledgeTiers(delivered);
+            if (!result.ok)
+                console.error(
+                    "[tiers] Recovery acknowledgement failed",
+                    result.error,
+                );
+            else
+                console.log(
+                    `[tiers] Recovered ${delivered.length} pending deliveries`,
+                );
+        }
+    }
+    if (!ids.length) return;
     const guild = await client.guilds.fetch(env.DISCORD_GUILD_ID);
     // Request just these IDs from Discord. A failed fetch must leave them pending.
     const members = await guild.members.fetch({ user: ids });
     const memberIds = ids.filter((id) => members.has(id));
     const result = await api.resolvePendingMembers(ids, memberIds);
     if (!result.ok) throw new Error(result.error);
-    return true;
 }
 
 export function scheduleMemberships(client: Client) {
@@ -22,8 +61,9 @@ export function scheduleMemberships(client: Client) {
     let delay = 5;
     async function run() {
         try {
-            const busy = await retryMemberships(client);
-            delay = busy ? 5 : Math.min(30, delay * 2);
+            await retryMemberships(client);
+            // One shared recovery read per five minutes for the entire guild.
+            delay = 5;
         } catch (error) {
             delay = Math.min(30, delay * 2);
             console.error("[membership] Retry failed", error);
